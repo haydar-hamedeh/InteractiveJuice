@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@custom-variant short {
+  @media (min-width: 64rem) and (max-height: 820px) {
+    @slot;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-geist), ui-sans-serif, sans-serif;
+  --font-display: var(--font-anton), var(--font-geist), sans-serif;
+  --font-serif: var(--font-instrument), Georgia, serif;
+}
+
+:root {
+  --bg: #46774a;
+  --deep: #2a4d2f;
+  --ink: #f3f7e8;
+  --accent: #dbe87c;
+  --muted: rgba(243, 247, 232, 0.72);
+  --glass: rgba(20, 48, 24, 0.28);
+  --on-accent: #1f3a22;
+  --night: #12110f;
+  --cream: #f4eee4;
+  --cocoa: #1d1a16;
+}
+
+html {
+  background: var(--night);
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+
+.lenis [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.text-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--stroke, #fff);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.pre {
+  visibility: hidden;
+}
+
+.grain {
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.ambient-glow {
+  animation: breathe 7s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+
+@keyframes breathe {
+  from {
+    scale: 0.9;
+    opacity: 0.55;
+  }
+  to {
+    scale: 1.08;
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-glow {
+    animation: none;
+  }
+}
