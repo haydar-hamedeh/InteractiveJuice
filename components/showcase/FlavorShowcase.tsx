@@ -72,6 +72,7 @@ export default function FlavorShowcase() {
   const [active, setActive] = useState(0);
   const site = useSite();
   const { status, ready } = useAssets();
+  const go = ready && site.introDone;
   const flavor = flavors[active];
   const n = flavors.length;
 
@@ -79,7 +80,7 @@ export default function FlavorShowcase() {
 
   useGSAP(
     () => {
-      if (!ready) return;
+      if (!go) return;
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const i = cur.current;
 
@@ -153,7 +154,7 @@ export default function FlavorShowcase() {
       window.addEventListener("pointermove", onMove);
       return () => window.removeEventListener("pointermove", onMove);
     },
-    { scope: root, dependencies: [ready] },
+    { scope: root, dependencies: [go] },
   );
 
   const goTo = useCallback(

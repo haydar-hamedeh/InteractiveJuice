@@ -14,6 +14,9 @@ type Site = {
   selectFlavor: (i: number) => void;
   onSelectFlavor: (fn: ((i: number) => void) | null) => void;
   scrollTo: (target: string | number) => void;
+  introDone: boolean;
+  finishIntro: () => void;
+  setLocked: (locked: boolean) => void;
 };
 
 const Ctx = createContext<Site | null>(null);
@@ -30,11 +33,23 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
   const dot = useRef<HTMLDivElement>(null);
   const lenis = useRef<Lenis | null>(null);
   const flavorFn = useRef<((i: number) => void) | null>(null);
+  const locked = useRef(false);
+  const [introDone, setIntroDone] = useState(false);
+
+  const setLocked = useCallback((on: boolean) => {
+    locked.current = on;
+    document.documentElement.style.overflow = on ? "hidden" : "";
+    if (on) lenis.current?.stop();
+    else lenis.current?.start();
+  }, []);
+
+  const finishIntro = useCallback(() => setIntroDone(true), []);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const l = new Lenis({ lerp: 0.09, wheelMultiplier: 0.95 });
     lenis.current = l;
+    if (locked.current) l.stop();
     l.on("scroll", ScrollTrigger.update);
     const raf = (t: number) => l.raf(t * 1000);
     gsap.ticker.add(raf);
@@ -91,8 +106,8 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ count, bagRef, addToBag, selectFlavor, onSelectFlavor, scrollTo }),
-    [count, addToBag, selectFlavor, onSelectFlavor, scrollTo],
+    () => ({ count, bagRef, addToBag, selectFlavor, onSelectFlavor, scrollTo, introDone, finishIntro, setLocked }),
+    [count, addToBag, selectFlavor, onSelectFlavor, scrollTo, introDone, finishIntro, setLocked],
   );
 
   return (

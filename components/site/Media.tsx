@@ -12,11 +12,11 @@ function useImage(src: string) {
   const [status, setStatus] = useState<Status>(() => cache.get(src) ?? "pending");
   useEffect(() => {
     const known = cache.get(src);
-    if (known && known !== "pending") return;
+    if (known === "ok") return;
     let alive = true;
     const img = new Image();
     const done = (s: Status) => {
-      cache.set(src, s);
+      if (s === "ok") cache.set(src, s);
       if (alive) setStatus(s);
     };
     img.onload = () => done("ok");

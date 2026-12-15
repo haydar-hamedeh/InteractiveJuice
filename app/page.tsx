@@ -6,10 +6,12 @@ import { StorySection } from "@/components/sections/StorySection";
 import FlavorShowcase from "@/components/showcase/FlavorShowcase";
 import { Nav } from "@/components/site/Nav";
 import { SiteProvider } from "@/components/site/SiteProvider";
+import { Splash } from "@/components/site/Splash";
 
 export default function Home() {
   return (
     <SiteProvider>
+      <Splash />
       <Nav />
       <main className="w-full">
         <FlavorShowcase />

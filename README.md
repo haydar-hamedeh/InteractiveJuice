@@ -3,6 +3,7 @@
 A motion-first landing page for a cold-pressed juice brand. Pick a flavour and the whole site re-themes.
 
 ## Sections
+- **Juice splash** — NECTRA fills with liquid as images load, fruit pops in, a juice flood washes into the hero
 - **Hero flavour switcher** — colour wipe, cup swap, rolling giant word, floating ingredients, live customizer
 - **Flavour tape** — scroll-velocity marquee with crossing ribbons
 - **The Menu** — tilt cards with add-to-bag and jump-to-customize
