@@ -75,7 +75,7 @@ export function MenuCard({ flavor, index }: { flavor: Flavor; index: number }) {
         <CupMedia flavor={flavor} uid={`menu-${flavor.id}`} className="h-full w-auto drop-shadow-[0_30px_30px_rgba(0,0,0,0.35)]" />
       </div>
 
-      <div className="absolute inset-x-3 bottom-3 z-20 flex items-end justify-between gap-3 rounded-[24px] border border-white/20 bg-white/12 p-4 backdrop-blur-xl" style={{ background: t.glass }}>
+      <div className="absolute inset-x-3 bottom-3 z-20 flex items-end justify-between gap-3 rounded-[24px] border border-white/20 bg-white/12 p-4 lg:backdrop-blur-xl" style={{ background: t.glass }}>
         <div className="min-w-0">
           <p className="truncate text-[10px] font-semibold tracking-[0.22em] uppercase opacity-75">{flavor.kicker}</p>
           <h3 className="mt-1 font-serif text-[clamp(1.6rem,2.4vw,2.1rem)] leading-none">{flavor.name}</h3>
@@ -124,9 +124,11 @@ export function BuildCard() {
       <span className="relative text-[11px] font-semibold tracking-[0.25em] uppercase opacity-70">06</span>
 
       <div className="relative mx-auto grid aspect-square w-[46%] place-items-center">
-        <svg viewBox="0 0 100 100" className="absolute inset-0 size-full animate-[spin_18s_linear_infinite] text-[var(--accent)]" aria-hidden>
-          <circle cx="50" cy="50" r="47" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="2 5" />
-        </svg>
+        <div className="absolute inset-0 animate-[spin_18s_linear_infinite] text-[var(--accent)]" aria-hidden>
+          <svg viewBox="0 0 100 100" className="size-full">
+            <circle cx="50" cy="50" r="47" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="2 5" />
+          </svg>
+        </div>
         <span className="grid size-[58%] place-items-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] transition-transform duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-110 group-hover:rotate-90">
           <svg viewBox="0 0 24 24" className="size-1/3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <path d="M5 12h14M12 5v14" />

@@ -3,7 +3,7 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { useRef, useState } from "react";
-import { BRAND, cupSrc, flavors, ingredientSrc } from "@/lib/flavors";
+import { BRAND, cupSrc, flavors, ingredientSmSrc } from "@/lib/flavors";
 import { useSite } from "./SiteProvider";
 
 gsap.registerPlugin(useGSAP);
@@ -121,7 +121,7 @@ export function Splash() {
         while (popped < pieces.length && t * pieces.length >= popped + 0.6) pop();
       };
 
-      const paths = flavors.flatMap((f) => [cupSrc(f), ...f.ingredients.map((i) => ingredientSrc(f, i.file))]);
+      const paths = flavors.flatMap((f) => [cupSrc(f), ...f.ingredients.map((i) => ingredientSmSrc(f, i.file))]);
       const start = performance.now();
       let loaded = 0;
       let exiting = false;
@@ -188,8 +188,8 @@ export function Splash() {
 
       paths.forEach((p) => {
         const img = new Image();
-        img.onload = img.onerror = step;
         img.src = p;
+        img.decode().then(step, step);
       });
 
       const safety = window.setTimeout(() => {
@@ -254,7 +254,7 @@ export function Splash() {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={ingredientSrc(flavors[p.f], p.file)}
+                  src={ingredientSmSrc(flavors[p.f], p.file)}
                   alt=""
                   draggable={false}
                   className="w-full drop-shadow-[0_18px_24px_rgba(29,26,22,0.25)]"

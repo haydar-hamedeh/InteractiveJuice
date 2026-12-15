@@ -2,16 +2,17 @@
 
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BRAND, cupSrc, flavors, ingredientSrc, type Flavor } from "@/lib/flavors";
+import { BRAND, cupSrc, cupThumbSrc, flavors, ingredientSmSrc, type Flavor } from "@/lib/flavors";
 import { CupArt } from "./CupArt";
 import { Customizer } from "./Customizer";
 import { useSite } from "../site/SiteProvider";
 import { ArrowIcon } from "./icons";
 import { IngredientArt } from "./IngredientArt";
 
-gsap.registerPlugin(useGSAP);
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 type Status = "pending" | "ok" | "missing";
 
@@ -40,7 +41,7 @@ const themeVars = (f: Flavor) => ({
 
 function useAssets() {
   const paths = useMemo(
-    () => flavors.flatMap((f) => [cupSrc(f), ...f.ingredients.map((i) => ingredientSrc(f, i.file))]),
+    () => flavors.flatMap((f) => [cupSrc(f), ...f.ingredients.map((i) => ingredientSmSrc(f, i.file))]),
     [],
   );
   const [status, setStatus] = useState<Record<string, Status>>({});
@@ -68,6 +69,7 @@ export default function FlavorShowcase() {
   const wipe = useRef<HTMLDivElement>(null);
   const cur = useRef(0);
   const tl = useRef<gsap.core.Timeline | null>(null);
+  const themeRun = useRef(0);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [active, setActive] = useState(0);
   const site = useSite();
@@ -81,6 +83,8 @@ export default function FlavorShowcase() {
   useGSAP(
     () => {
       if (!go) return;
+      const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 200));
+      idle(() => root.current?.querySelectorAll("img").forEach((img) => img.decode().catch(() => {})));
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const i = cur.current;
 
@@ -115,9 +119,9 @@ export default function FlavorShowcase() {
         return;
       }
 
-      gsap.to("[data-bob]", { y: -14, duration: 2.8, ease: "sine.inOut", yoyo: true, repeat: -1 });
+      const loops = [gsap.to("[data-bob]", { y: -14, duration: 2.8, ease: "sine.inOut", yoyo: true, repeat: -1 })];
       q("[data-slot-bob]").forEach((el, k) => {
-        gsap.to(el, {
+        loops.push(gsap.to(el, {
           y: gsap.utils.random(-22, -10),
           rotation: gsap.utils.random(-8, 8),
           duration: gsap.utils.random(2.6, 4.4),
@@ -125,7 +129,13 @@ export default function FlavorShowcase() {
           yoyo: true,
           repeat: -1,
           delay: k * 0.2,
-        });
+        }));
+      });
+      ScrollTrigger.create({
+        trigger: root.current,
+        start: "top bottom",
+        end: "bottom top",
+        onToggle: (self) => loops.forEach((l) => (self.isActive ? l.play() : l.pause())),
       });
 
       if (!window.matchMedia("(pointer: fine)").matches) return;
@@ -169,14 +179,34 @@ export default function FlavorShowcase() {
       const rect = el.getBoundingClientRect();
       const ox = origin ? origin.x - rect.left : dir > 0 ? rect.width : 0;
       const oy = origin ? origin.y - rect.top : rect.height * 0.5;
-      const at = `${ox}px ${oy}px`;
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
       cur.current = to;
       setActive(to);
+      el.querySelectorAll<HTMLElement>("[data-cup], [data-copy]").forEach((n) =>
+        n.setAttribute("aria-hidden", String(Number(n.dataset.cup ?? n.dataset.copy) !== to)),
+      );
 
       const vars = themeVars(next);
-      const doc = document.documentElement;
+      const theme = ++themeRun.current;
+      const applyTheme = () => {
+        const set = (n: Element | null) => {
+          if (n instanceof HTMLElement) for (const [k, v] of Object.entries(vars)) n.style.setProperty(k, v);
+        };
+        set(el);
+        set(document.querySelector("[data-nav]"));
+        const rest = [...document.querySelectorAll("main > *, body footer")].filter((n) => n !== el);
+        const idle = (cb: () => void) =>
+          "requestIdleCallback" in window ? window.requestIdleCallback(cb, { timeout: 600 }) : setTimeout(cb, 120);
+        const next = () => {
+          if (theme !== themeRun.current) return;
+          const n = rest.shift();
+          if (!n) return set(document.documentElement);
+          set(n);
+          idle(next);
+        };
+        idle(next);
+      };
       const oldChars = q(`[data-word="${from}"] [data-char]`);
       const newChars = q(`[data-word="${to}"] [data-char]`);
       const oldCopy = `[data-copy="${from}"]`;
@@ -186,7 +216,7 @@ export default function FlavorShowcase() {
       tl.current = t;
 
       if (reduce) {
-        t.set(doc, vars)
+        t.add(applyTheme)
           .to([`[data-cup="${from}"]`, `[data-fl="${from}"]`, oldCopy], { autoAlpha: 0, duration: 0.25 })
           .set(oldChars, { yPercent: 115 })
           .set(newChars, { yPercent: 0 })
@@ -197,71 +227,62 @@ export default function FlavorShowcase() {
         return;
       }
 
-      gsap.set(wipe.current, {
-        background: bgFor(next.theme.bg, next.theme.deep),
-        clipPath: `circle(0% at ${at})`,
-        autoAlpha: 1,
+      const r = Math.hypot(Math.max(ox, rect.width - ox), Math.max(oy, rect.height - oy));
+      gsap.set(wipe.current.firstElementChild, {
+        width: r * 2,
+        height: r * 2,
+        left: ox - r,
+        top: oy - r,
+        background: next.theme.bg,
+        scale: 0,
       });
-      t.to(wipe.current, { clipPath: `circle(150% at ${at})`, duration: 1.15, ease: "expo.inOut" }, 0)
-        .set(doc, { "--bg": vars["--bg"], "--deep": vars["--deep"] })
-        .set(wipe.current, { autoAlpha: 0 });
+      gsap.set(wipe.current, { autoAlpha: 1 });
+      t.to(wipe.current.firstElementChild, { scale: 1, duration: 0.85, ease: "expo.inOut" }, 0)
+        .add(applyTheme, 0.85)
+        .to(wipe.current, { autoAlpha: 0, duration: 0.4, ease: "power1.out" }, 0.85);
 
-      t.to(
-        doc,
-        {
-          "--ink": vars["--ink"],
-          "--accent": vars["--accent"],
-          "--muted": vars["--muted"],
-          "--glass": vars["--glass"],
-          "--on-accent": vars["--on-accent"],
-          duration: 0.9,
-          ease: "power2.inOut",
-        },
-        0.2,
-      );
-
-      t.to(oldChars, { yPercent: -115, duration: 0.6, stagger: 0.035, ease: "power3.in" }, 0).fromTo(
+      t.to(oldChars, { yPercent: -115, duration: 0.5, stagger: 0.03, ease: "power3.in" }, 0).fromTo(
         newChars,
         { yPercent: 115 },
-        { yPercent: 0, duration: 1.1, stagger: 0.055, ease: "expo.out" },
-        0.5,
+        { yPercent: 0, duration: 0.95, stagger: 0.045, ease: "expo.out" },
+        0.38,
       );
 
       t.to(
         `[data-cup="${from}"]`,
-        { xPercent: -dir * 48, yPercent: 6, rotation: -dir * 16, scale: 0.72, autoAlpha: 0, filter: "blur(10px)", duration: 0.7, ease: "power3.in" },
+        { xPercent: -dir * 48, yPercent: 6, rotation: -dir * 16, scale: 0.72, autoAlpha: 0, duration: 0.55, ease: "power3.in" },
         0,
       ).fromTo(
         `[data-cup="${to}"]`,
-        { xPercent: dir * 60, yPercent: 10, rotation: dir * 18, scale: 0.66, autoAlpha: 0, filter: "blur(12px)" },
-        { xPercent: 0, yPercent: 0, rotation: 0, scale: 1, autoAlpha: 1, filter: "blur(0px)", duration: 1.3, ease: "expo.out" },
-        0.45,
+        { xPercent: dir * 60, yPercent: 10, rotation: dir * 18, scale: 0.66, autoAlpha: 0 },
+        { xPercent: 0, yPercent: 0, rotation: 0, scale: 1, autoAlpha: 1, duration: 1.05, ease: "expo.out" },
+        0.32,
       );
 
       SLOTS.forEach((s, k) => {
         const out = s.left < 50 ? -1 : 1;
         t.to(
           q(`[data-slot="${k}"] [data-fl="${from}"]`),
-          { x: out * 260 * s.depth, y: -140 * s.depth, rotation: `+=${out * 120}`, scale: 0.5, autoAlpha: 0, duration: 0.7, ease: "power2.in" },
-          k * 0.025,
+          { x: out * 260 * s.depth, y: -140 * s.depth, rotation: `+=${out * 120}`, scale: 0.5, autoAlpha: 0, duration: 0.55, ease: "power2.in" },
+          k * 0.02,
         ).fromTo(
           q(`[data-slot="${k}"] [data-fl="${to}"]`),
           { x: dir * 420 * s.depth, y: 160 * s.depth, rotation: -dir * 140, scale: 0.35, autoAlpha: 0 },
-          { x: 0, y: 0, rotation: 0, scale: 1, autoAlpha: 1, duration: 1.5, ease: "expo.out" },
-          0.55 + k * 0.05,
+          { x: 0, y: 0, rotation: 0, scale: 1, autoAlpha: 1, duration: 1.15, ease: "expo.out" },
+          0.4 + k * 0.04,
         );
       });
 
-      t.to(q(`${oldCopy} [data-tw]`), { yPercent: -110, duration: 0.5, stagger: 0.04, ease: "power3.in" }, 0)
-        .to(q(`${oldCopy} [data-a]`), { y: -24, autoAlpha: 0, duration: 0.45, stagger: 0.035, ease: "power2.in" }, 0)
-        .set(oldCopy, { autoAlpha: 0 }, 0.6)
-        .set(newCopy, { autoAlpha: 1 }, 0.5)
-        .fromTo(q(`${newCopy} [data-tw]`), { yPercent: 110 }, { yPercent: 0, duration: 1.1, stagger: 0.08, ease: "expo.out" }, 0.55)
+      t.to(q(`${oldCopy} [data-tw]`), { yPercent: -110, duration: 0.4, stagger: 0.04, ease: "power3.in" }, 0)
+        .to(q(`${oldCopy} [data-a]`), { y: -24, autoAlpha: 0, duration: 0.38, stagger: 0.03, ease: "power2.in" }, 0)
+        .set(oldCopy, { autoAlpha: 0 }, 0.5)
+        .set(newCopy, { autoAlpha: 1 }, 0.42)
+        .fromTo(q(`${newCopy} [data-tw]`), { yPercent: 110 }, { yPercent: 0, duration: 0.95, stagger: 0.07, ease: "expo.out" }, 0.45)
         .fromTo(
           q(`${newCopy} [data-a]`),
           { y: 40, autoAlpha: 0 },
-          { y: 0, autoAlpha: 1, duration: 0.95, stagger: 0.07, ease: "expo.out" },
-          0.62,
+          { y: 0, autoAlpha: 1, duration: 0.85, stagger: 0.06, ease: "expo.out" },
+          0.5,
         );
     },
     [q],
@@ -308,20 +329,8 @@ export default function FlavorShowcase() {
 
   const asset = (p: string) => status[p] ?? "pending";
 
-  return (
-    <section
-      ref={root}
-      aria-roledescription="carousel"
-      aria-label={`${BRAND} flavours`}
-      className="relative isolate w-full overflow-hidden text-[var(--ink)] lg:h-[100svh] lg:min-h-[560px]"
-    >
-      <h1 className="sr-only">{BRAND} — pressed fresh juice and smoothies</h1>
-
-      <div className="absolute inset-0 -z-30" style={{ background: bgFor("var(--bg)", "var(--deep)") }} />
-      <div ref={wipe} className="invisible absolute inset-0 -z-20" />
-      <div className="ambient-glow pointer-events-none absolute top-[8%] left-1/2 -z-10 aspect-square w-[min(80vw,900px)] -translate-x-1/2 rounded-full bg-white/25 blur-[100px] lg:top-1/2 lg:-translate-y-1/2" />
-      <div className="grain pointer-events-none absolute inset-0 z-50" />
-
+  const wordsEl = useMemo(
+    () => (
       <div
         data-words
         aria-hidden
@@ -335,24 +344,21 @@ export default function FlavorShowcase() {
             style={{ color: f.theme.word, "--len": f.word.length } as React.CSSProperties}
           >
             {f.word.split("").map((c, k) => (
-              <span key={k} data-char className="inline-block pt-[0.04em]">
+              <span key={k} data-char className="inline-block pt-[0.04em] will-change-transform">
                 {c}
               </span>
             ))}
           </div>
         ))}
       </div>
+    ),
+    [],
+  );
 
-
-      <div className="relative mx-auto grid max-w-[1500px] grid-cols-1 px-5 pt-20 pb-10 lg:h-full lg:grid-cols-[minmax(300px,1fr)_minmax(360px,1.15fr)_minmax(300px,1fr)] lg:gap-6 lg:px-10 lg:pt-24 lg:pb-6 short:pt-[5.25rem] short:pb-3">
-        <div
-          data-stage
-          onPointerDown={onDown}
-          onPointerUp={onUp}
-          onPointerCancel={() => (swipe.current = null)}
-          className="relative order-1 h-[58svh] touch-pan-y select-none lg:order-2 lg:mb-28 lg:h-auto short:mb-[5.5rem]"
-          style={{ perspective: "1200px" }}
-        >
+  const stageEl = useMemo(() => {
+    const asset = (p: string) => status[p] ?? "pending";
+    return (
+      <>
           {SLOTS.map((s, k) => (
             <div
               key={k}
@@ -361,17 +367,17 @@ export default function FlavorShowcase() {
               className="pointer-events-none absolute"
               style={{ left: `${s.left}%`, top: `${s.top}%`, width: `${s.size}vmin`, zIndex: s.z }}
             >
-              <div data-slot-bob className="relative aspect-square w-full">
+              <div data-slot-bob className="relative aspect-square w-full will-change-transform">
                 {flavors.map((f, i) => {
                   const ing = f.ingredients[s.ing];
-                  const src = ingredientSrc(f, ing.file);
+                  const src = ingredientSmSrc(f, ing.file);
                   const st = asset(src);
                   return (
                     <div
                       key={f.id}
                       data-fl={i}
-                      className="pre absolute inset-0"
-                      style={{ filter: s.blur ? `blur(${s.blur}px)` : undefined, rotate: `${s.rot}deg` }}
+                      className="pre absolute inset-0 will-change-transform lg:[filter:blur(var(--b))]"
+                      style={{ "--b": `${s.blur}px`, rotate: `${s.rot}deg` } as React.CSSProperties}
                     >
                       {st === "ok" && (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -395,8 +401,8 @@ export default function FlavorShowcase() {
                   <div
                     key={f.id}
                     data-cup={i}
-                    aria-hidden={i !== active}
-                    className="pre absolute inset-0 flex items-center justify-center"
+                    aria-hidden={i !== 0}
+                    className="pre absolute inset-0 flex items-center justify-center will-change-transform"
                   >
                     {st === "ok" && (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -416,15 +422,20 @@ export default function FlavorShowcase() {
               })}
             </div>
           </div>
-        </div>
+      </>
+    );
+  }, [status]);
 
+  const copyEl = useMemo(
+    () => (
         <div className="relative order-3 grid items-center lg:order-1">
           {flavors.map((f, i) => (
             <div
               key={f.id}
               data-copy={i}
-              aria-hidden={i !== active}
+              aria-hidden={i !== 0}
               className="pre col-start-1 row-start-1 py-6 lg:py-0"
+              style={{ ...themeVars(f), color: f.theme.ink } as React.CSSProperties}
             >
               <p data-a className="mb-4 flex items-center gap-3 short:mb-3 text-[11px] font-semibold tracking-[0.28em] uppercase">
                 <span>{f.index}</span>
@@ -463,6 +474,42 @@ export default function FlavorShowcase() {
             </div>
           ))}
         </div>
+    ),
+    [],
+  );
+
+  return (
+    <section
+      ref={root}
+      aria-roledescription="carousel"
+      aria-label={`${BRAND} flavours`}
+      className="relative isolate w-full overflow-hidden text-[var(--ink)] lg:h-[100svh] lg:min-h-[560px]"
+    >
+      <h1 className="sr-only">{BRAND} — pressed fresh juice and smoothies</h1>
+
+      <div className="absolute inset-0 -z-30" style={{ background: bgFor("var(--bg)", "var(--deep)") }} />
+      <div ref={wipe} className="invisible absolute inset-0 -z-20 overflow-hidden">
+        <div className="absolute rounded-full will-change-transform" />
+      </div>
+      <div className="ambient-glow pointer-events-none absolute top-[8%] left-1/2 -z-10 aspect-square w-[min(80vw,900px)] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.3),transparent)] will-change-transform lg:top-1/2 lg:-translate-y-1/2" />
+      <div className="grain pointer-events-none absolute inset-0 z-50 hidden lg:block" />
+
+      {wordsEl}
+
+
+      <div className="relative mx-auto grid max-w-[1500px] grid-cols-1 px-5 pt-20 pb-10 lg:h-full lg:grid-cols-[minmax(300px,1fr)_minmax(360px,1.15fr)_minmax(300px,1fr)] lg:gap-6 lg:px-10 lg:pt-24 lg:pb-6 short:pt-[5.25rem] short:pb-3">
+        <div
+          data-stage
+          onPointerDown={onDown}
+          onPointerUp={onUp}
+          onPointerCancel={() => (swipe.current = null)}
+          className="relative order-1 h-[58svh] touch-pan-y select-none lg:order-2 lg:mb-28 lg:h-auto short:mb-[5.5rem]"
+          style={{ perspective: "1200px" }}
+        >
+          {stageEl}
+        </div>
+
+        {copyEl}
 
         <div data-panel-wrap className="pre order-4 self-center lg:order-3 lg:w-full lg:max-w-[340px] lg:justify-self-end">
           <Customizer flavor={flavor} onAdd={(r) => site.addToBag(r, flavor.liquid.top)} />
@@ -486,7 +533,14 @@ export default function FlavorShowcase() {
               <ArrowIcon dir={-1} />
             </motion.button>
 
-            <ul className="flex items-center gap-2 sm:gap-3" role="tablist" aria-label="Choose a flavour">
+            <ul className="relative flex items-center gap-2 [--gap:0.5rem] sm:gap-3 sm:[--gap:0.75rem]" role="tablist" aria-label="Choose a flavour">
+              <li
+                aria-hidden
+                className="pointer-events-none absolute top-0 left-0 size-12 transition-transform duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform sm:size-14 short:size-12"
+                style={{ transform: `translateX(calc(${active} * (100% + var(--gap))))` }}
+              >
+                <span className="absolute -inset-1 rounded-full border-2 border-[var(--ink)]" />
+              </li>
               {flavors.map((f, i) => {
                 const on = i === active;
                 const st = asset(cupSrc(f));
@@ -500,20 +554,13 @@ export default function FlavorShowcase() {
                       onClick={(e) => goTo(i, undefined, center(e))}
                       className="group relative grid size-12 cursor-pointer place-items-center rounded-full sm:size-14 short:size-12"
                     >
-                      {on && (
-                        <motion.span
-                          layoutId="rail-ring"
-                          className="absolute -inset-1 rounded-full border-2 border-[var(--ink)]"
-                          transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                        />
-                      )}
                       <span
                         className="relative grid size-full place-items-center overflow-hidden rounded-full shadow-[inset_0_-6px_12px_rgba(0,0,0,0.2),0_8px_18px_-8px_rgba(0,0,0,0.5)] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:-translate-y-1 group-hover:scale-110"
                         style={{ background: f.theme.bg }}
                       >
                         {st === "ok" && (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={cupSrc(f)} alt="" className="mt-3 h-[130%] w-auto object-contain" draggable={false} />
+                          <img src={cupThumbSrc(f)} alt="" className="mt-3 h-[130%] w-auto object-contain" draggable={false} />
                         )}
                         {st === "missing" && <CupArt flavor={f} uid={`rail-${f.id}`} className="mt-3 h-[125%] w-auto" />}
                       </span>

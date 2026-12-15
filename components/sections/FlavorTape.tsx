@@ -47,9 +47,11 @@ export function FlavorTape() {
             loops.forEach((l) => gsap.to(l, { timeScale: 1, duration: 1.2, delay: 0.25, ease: "power2.out" }));
             skew(gsap.utils.clamp(-12, 12, -v / 220));
           },
+          onToggle: (self) => loops.forEach((l) => (self.isActive ? l.play() : l.pause())),
           onLeave: () => skew(0),
           onLeaveBack: () => skew(0),
         });
+        loops.forEach((l) => l.pause());
 
         gsap.fromTo(
           "[data-tape]",
@@ -78,7 +80,9 @@ export function FlavorTape() {
               >
                 {f.word}
               </span>
-              <Sparkle className="size-[clamp(2rem,4vw,4rem)] shrink-0 animate-[spin_9s_linear_infinite] text-[var(--accent)]" />
+              <span className="inline-flex shrink-0 animate-[spin_9s_linear_infinite] text-[var(--accent)]">
+                <Sparkle className="size-[clamp(2rem,4vw,4rem)]" />
+              </span>
             </Fragment>
           ))}
         </Row>

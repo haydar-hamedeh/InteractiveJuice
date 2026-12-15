@@ -1,7 +1,7 @@
 "use client";
 
 import { animate, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { Flavor } from "@/lib/flavors";
 import { CheckIcon, PlusIcon } from "./icons";
 
@@ -49,7 +49,7 @@ export function AnimatedPrice({ value, className }: { value: number; className?:
   );
 }
 
-function Segment({
+const Segment = memo(function Segment({
   name,
   options,
   value,
@@ -94,7 +94,7 @@ function Segment({
       </div>
     </fieldset>
   );
-}
+});
 
 export function Customizer({
   flavor,
@@ -119,7 +119,7 @@ export function Customizer({
   return (
     <div
       data-panel
-      className="relative w-full rounded-[28px] border border-white/20 bg-[var(--glass)] p-[6px] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.45)] backdrop-blur-2xl"
+      className="relative w-full rounded-[28px] border border-white/20 bg-[var(--glass)] p-[6px] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.45)] lg:backdrop-blur-2xl"
     >
       <div className="rounded-[22px] border border-white/10 bg-white/[0.04] p-5 short:p-4">
         <div className="mb-5 flex items-baseline justify-between gap-3 short:mb-3">

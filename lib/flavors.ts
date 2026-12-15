@@ -173,3 +173,5 @@ export const flavors: Flavor[] = [
 
 export const cupSrc = (f: Flavor) => `/juices/${f.id}/cup.webp`;
 export const ingredientSrc = (f: Flavor, file: string) => `/juices/${f.id}/${file}.webp`;
+export const cupThumbSrc = (f: Flavor) => `/juices/${f.id}/cup-sm.webp`;
+export const ingredientSmSrc = (f: Flavor, file: string) => `/juices/${f.id}/${file}-sm.webp`;
